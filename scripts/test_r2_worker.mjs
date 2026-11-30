@@ -144,4 +144,33 @@ for (const [evalId, k] of Object.entries(R2_BLIND_KEY)) {
   assert.equal(out[`${k.summary_B_source}_consistency`], 1);
 }
 
+// 9. Admin delete: protected, dry run changes nothing, one answer, whole annotator.
+const codeOf = (key) => env.DB.raw.prepare("SELECT annotator_code FROM r2_annotators WHERE name_key = ?").get(key)?.annotator_code;
+assert.equal((await call("POST", "/api/r2/admin/delete", { annotator_code: codeOf("alice smith") })).status, 401);
+const aliceCode = codeOf("alice smith");
+const countAlice = () => env.DB.raw.prepare("SELECT COUNT(*) AS n FROM r2_responses WHERE name_key = 'alice smith'").get().n;
+const before = countAlice();
+r = await call("POST", "/api/r2/admin/delete?token=secret", { annotator_code: aliceCode, dry_run: true });
+assert.equal(r.data.answers_removed.length, before);
+assert.equal(countAlice(), before, "dry run keeps everything");
+r = await call("POST", "/api/r2/admin/delete?token=secret", { annotator_code: aliceCode, eval_id: R2_BATCHES[aliceBatch][0] });
+assert.equal(r.status, 200);
+assert.equal(countAlice(), before - 1);
+row = env.DB.raw.prepare("SELECT holder_key, completed_at FROM r2_batches WHERE batch_id = ?").get(aliceBatch);
+assert.equal(row.holder_key, "alice smith");
+assert.equal(row.completed_at, null, "batch no longer complete after removing an answer");
+r = await call("POST", "/api/r2/admin/delete?token=secret", { annotator_code: aliceCode, eval_id: R2_BATCHES[aliceBatch][0] });
+assert.equal(r.status, 404, "same answer cannot be removed twice");
+r = await call("POST", "/api/r2/admin/delete?token=secret", { annotator_code: aliceCode });
+assert.equal(r.data.batch_released, true);
+assert.equal(countAlice(), 0);
+assert.equal(codeOf("alice smith"), undefined);
+row = env.DB.raw.prepare("SELECT holder_key FROM r2_batches WHERE batch_id = ?").get(aliceBatch);
+assert.equal(row.holder_key, null, "batch is free again");
+r = await call("POST", "/api/r2/start", { name: "Dave" });
+assert.equal(r.data.batch_id, aliceBatch, "freed batch goes to the next new person");
+r = await call("POST", "/api/r2/start", { name: "Alice Smith" });
+assert.ok(r.data.ok && !Object.keys(r.data.saved).length, "a deleted name can start fresh");
+assert.equal((await call("POST", "/api/r2/admin/delete?token=secret", { annotator_code: "r2_ann_999" })).status, 404);
+
 console.log("All round 2 worker tests passed.", { bobBatch, carolBatch, idle });

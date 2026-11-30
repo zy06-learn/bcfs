@@ -204,6 +204,53 @@ async function annotatorsCsv(request, env, json) {
   return csvResponse(rows.results, ["annotator_code", "display_name", "batch_id", "created_at", "saved"], "r2_annotators.csv");
 }
 
+// Admin deletion. Body: {"annotator_code": "r2_ann_03"} removes that person, all their
+// answers, and frees their batch; add "eval_id" to remove only that one answer.
+// "dry_run": true reports what would be removed without changing anything.
+async function adminDelete(request, env, json) {
+  if (!authorized(request, env)) return json({ ok: false, error: "unauthorized" }, 401);
+  const body = await request.json().catch(() => null);
+  const code = String(body?.annotator_code || "");
+  const annotator = code
+    ? await env.DB.prepare("SELECT * FROM r2_annotators WHERE annotator_code = ?").bind(code).first()
+    : null;
+  if (!annotator) return json({ ok: false, error: "unknown_annotator_code" }, 404);
+  const evalId = body?.eval_id ? String(body.eval_id) : null;
+  const key = annotator.name_key;
+
+  const answers = await env.DB.prepare(
+    `SELECT eval_id FROM r2_responses WHERE name_key = ?${evalId ? " AND eval_id = ?" : ""}`
+  ).bind(...(evalId ? [key, evalId] : [key])).all();
+  const batch = await env.DB.prepare("SELECT * FROM r2_batches WHERE batch_id = ?").bind(annotator.batch_id).first();
+  const holdsBatch = batch?.holder_key === key;
+  const plan = {
+    annotator_code: annotator.annotator_code,
+    display_name: annotator.display_name,
+    batch_id: annotator.batch_id,
+    scope: evalId ? "one_answer" : "annotator",
+    answers_removed: answers.results.map((r) => r.eval_id),
+    batch_released: !evalId && holdsBatch,
+  };
+  if (evalId && answers.results.length === 0) return json({ ok: false, error: "answer_not_found", ...plan }, 404);
+  if (body?.dry_run) return json({ ok: true, dry_run: true, ...plan });
+
+  if (evalId) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM r2_responses WHERE name_key = ? AND eval_id = ?").bind(key, evalId),
+      env.DB.prepare("UPDATE r2_batches SET completed_at = NULL WHERE batch_id = ? AND holder_key = ?").bind(annotator.batch_id, key),
+    ]);
+  } else {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM r2_responses WHERE name_key = ?").bind(key),
+      env.DB.prepare("DELETE FROM r2_annotators WHERE name_key = ?").bind(key),
+      env.DB.prepare(
+        "UPDATE r2_batches SET holder_key = NULL, claimed_at = NULL, last_active = NULL, completed_at = NULL WHERE batch_id = ? AND holder_key = ?"
+      ).bind(annotator.batch_id, key),
+    ]);
+  }
+  return json({ ok: true, dry_run: false, ...plan });
+}
+
 export const TARGET_PER_ITEM = 4;
 
 async function progress(request, env, json) {
@@ -263,5 +310,6 @@ export async function handleR2(request, env, url, json) {
   if (route === "GET /api/r2/progress") return progress(request, env, json);
   if (route === "GET /api/r2/export.csv") return exportCsv(request, env, json);
   if (route === "GET /api/r2/annotators.csv") return annotatorsCsv(request, env, json);
+  if (route === "POST /api/r2/admin/delete") return adminDelete(request, env, json);
   return json({ ok: false, error: "not_found" }, 404);
 }
