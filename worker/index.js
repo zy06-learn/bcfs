@@ -1,5 +1,6 @@
 import { ASSIGNMENTS, SURVEY_ITEMS } from "./survey_data.js";
 import { BLIND_KEY } from "./blind_key.js";
+import { handleR2 } from "./r2.js";
 
 const ALLOWED_ORIGIN = "https://zy06-learn.github.io";
 const LOCAL_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -660,6 +661,10 @@ export const worker = {
           authorization.status
         );
       }
+    }
+    const r2 = await handleR2(request, env, url, (value, status) => jsonResponse(request, value, status));
+    if (r2) {
+      return r2;
     }
     if (url.pathname === "/api/health" && request.method === "GET") {
       return health(request, env);
