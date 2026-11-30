@@ -26,6 +26,11 @@
       .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
       .links a { margin-right: 14px; color: var(--kean-blue-2); }
       #tokenForm { display: flex; gap: 8px; }
+      .chip { padding: 1px 8px; margin: 2px; font-size: 12px; border-radius: 999px; }
+      .chip:hover { border-color: var(--warn); color: var(--warn); }
+      button.danger { padding: 4px 10px; font-size: 13px; color: var(--warn); border-color: #e6b8bb; }
+      button.danger:hover { background: #f8e1e2; }
+      .table-wrap { overflow-x: auto; }
       #tokenForm input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
     </style>
   </head>
@@ -67,10 +72,11 @@
 
         <section class="card section">
           <h3>People</h3>
-          <table class="list">
-            <thead><tr><th>#</th><th>Name</th><th>Saved</th><th>Status</th><th>Last saved</th></tr></thead>
+          <div id="deleteMsg" class="note" aria-live="polite"></div>
+          <div class="table-wrap"><table class="list">
+            <thead><tr><th>#</th><th>Code</th><th>Name</th><th>Saved</th><th>Status</th><th>Last saved</th><th>Answers (click &times; to delete one)</th><th></th></tr></thead>
             <tbody id="peopleBody"></tbody>
-          </table>
+          </table></div>
         </section>
 
         <section class="card section links">
@@ -122,16 +128,66 @@
           const tr = document.createElement("tr");
           const st = p.saved >= p.total ? ["done", "finished"]
             : batchStatus[p.batch_id] === "stale" ? ["idle", "idle"] : ["working", "working"];
-          for (const v of [i + 1, p.display_name, `${p.saved} / ${p.total}`, null, fmt(p.last_saved || p.created_at)]) {
+          for (const v of [i + 1, p.annotator_code, p.display_name, `${p.saved} / ${p.total}`, null, fmt(p.last_saved || p.created_at)]) {
             const td = document.createElement("td");
             if (v === null) { const s = document.createElement("span"); s.className = `pill ${st[0]}`; s.textContent = st[1]; td.appendChild(s); }
             else td.textContent = v;
             tr.appendChild(td);
           }
+          const answersTd = document.createElement("td");
+          for (const evalId of p.answers || []) {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "chip";
+            chip.title = `Delete ${p.display_name}'s answer to ${evalId}`;
+            chip.textContent = `${evalId.replace("r2_", "#")} \u00d7`;
+            chip.addEventListener("click", () => removeRecord(p, evalId));
+            answersTd.appendChild(chip);
+          }
+          tr.appendChild(answersTd);
+          const actionTd = document.createElement("td");
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "danger";
+          del.textContent = "Delete person";
+          del.addEventListener("click", () => removeRecord(p, null));
+          actionTd.appendChild(del);
+          tr.appendChild(actionTd);
           body.appendChild(tr);
         });
         $("exportLink").href = `${API}/api/r2/export.csv?token=${encodeURIComponent(token)}`;
         $("namesLink").href = `${API}/api/r2/annotators.csv?token=${encodeURIComponent(token)}`;
+      }
+
+      async function adminDelete(body) {
+        const res = await fetch(`${API}/api/r2/admin/delete?token=${encodeURIComponent(token)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        return data;
+      }
+
+      async function removeRecord(person, evalId) {
+        const body = { annotator_code: person.annotator_code, ...(evalId ? { eval_id: evalId } : {}) };
+        try {
+          const plan = await adminDelete({ ...body, dry_run: true });
+          const what = evalId
+            ? `Delete ${plan.display_name} (${plan.annotator_code})'s answer to ${evalId}?\n\nThe item becomes unanswered again and this person can redo it.`
+            : `Delete ${plan.display_name} (${plan.annotator_code}) and all ${plan.answers_removed.length} of their answers?\n\n` +
+              (plan.batch_released ? `Their batch ${plan.batch_id} goes back to the pool for the next new person.\n\n` : "") +
+              "If they come back with the same name, they start as a new person.";
+          if (!confirm(`${what}\n\nThis cannot be undone.`)) return;
+          await adminDelete(body);
+          $("deleteMsg").textContent = evalId
+            ? `Deleted ${plan.annotator_code}'s answer to ${evalId}.`
+            : `Deleted ${plan.display_name} (${plan.annotator_code}).`;
+          await run();
+        } catch (e) {
+          $("deleteMsg").textContent = `Delete failed: ${e.message}.`;
+        }
       }
 
       async function run() {

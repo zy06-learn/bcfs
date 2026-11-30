@@ -127,6 +127,7 @@ assert.equal(r.data.batches_completed, 1);
 assert.equal(r.data.batches_unclaimed, 0);
 assert.equal(r.data.people_still_needed, r.data.batches_stale, "only idle batches still need people");
 assert.ok(r.data.people.some((p) => p.display_name === "Alice Smith" && p.saved === p.total));
+assert.deepEqual(r.data.people.find((p) => p.display_name === "Alice Smith").answers, [...R2_BATCHES[aliceBatch]].sort());
 assert.ok(r.data.responses >= R2_BATCHES[aliceBatch].length);
 r = await call("GET", "/api/r2/export.csv?token=secret");
 assert.equal(r.status, 200);
