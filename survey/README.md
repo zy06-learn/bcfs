@@ -87,3 +87,15 @@ npm run worker:deploy
 Run those commands only after reviewing the target Cloudflare account,
 database, migration state, and secret configuration. Preparing this release
 does not deploy either surface.
+
+## Round 2 (multi-annotator)
+
+- Page: `https://zy06-learn.github.io/bcfs/r2/` (one link for everyone). Annotators type
+  their name; the Worker assigns one of 50 batches of 3 items (3 annotators per item) and
+  hands an unfinished batch to the next person after 48 hours without activity.
+- Items, batches, and the blind key are built by `scripts/build_human_eval_r2.py` into
+  `worker/r2_data.js`; private copies stay in `outputs/human_eval_r2/`.
+- Progress and exports need the admin token (`SURVEY_ADMIN_TOKEN`):
+  `/api/r2/progress?token=…`, `/api/r2/export.csv?token=…` (decoded, anonymous codes),
+  `/api/r2/annotators.csv?token=…` (names).
+- Tests: `node scripts/test_r2_worker.mjs`.

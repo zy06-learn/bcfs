@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kean NLP Summary Evaluation</title>
+    <link rel="stylesheet" href="styles.css?v=r2b" />
+  </head>
+  <body>
+    <header class="brandbar">
+      <div class="brand">
+        <img src="assets/kean_logo.svg" alt="Kean University" class="brand-logo" />
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-lab">NLP</span>
+      </div>
+      <div class="brand-title">Summary Evaluation</div>
+    </header>
+
+    <main>
+      <section id="startView" class="card start-card">
+        <h1>Welcome</h1>
+        <p>
+          You will compare pairs of news summaries. You have <strong>3 items</strong>; each takes
+          about 10 minutes. Please read the instructions below before you start.
+        </p>
+        <div class="instructions">
+          <h2>How to annotate each item</h2>
+          <ol>
+            <li><strong>Read the source article.</strong> Some items have several source articles about
+              the same event; read all of them. The source is the ground truth for every judgment.</li>
+            <li><strong>Read the reference summary.</strong> It is a human-written summary that shows what
+              the main points are. Use it only as a guide: judge Summary A and Summary B against the
+              <em>source</em>, not against the reference.</li>
+            <li><strong>Read Summary A and Summary B.</strong> They come from two different systems in a
+              random order, so A is not always the same system. Their lengths may differ.</li>
+            <li><strong>Check facts.</strong> For each sentence of each summary, check whether the source
+              supports it. Note wrong names, numbers, dates, or events, and claims that are not in the source.</li>
+            <li><strong>Choose the overall preference.</strong> Pick <em>A better</em> or <em>B better</em>
+              if one summary is better overall; <em>Same</em> if they are equally good;
+              <em>Not sure</em> only if you cannot decide after reading carefully.</li>
+            <li><strong>Rate both summaries on all five dimensions</strong> (1 = very poor, 5 = very good).
+              Rate each summary on its own; the two summaries can receive the same score.</li>
+            <li><strong>Add a comment</strong> (optional), for example an error you found, then click
+              <em>Save and next</em>. Each item is saved when you click this button.</li>
+          </ol>
+          <table class="scale-guide">
+            <tr><th>5</th><td>No problems on this dimension</td></tr>
+            <tr><th>4</th><td>One minor problem</td></tr>
+            <tr><th>3</th><td>Several minor problems or one clear problem</td></tr>
+            <tr><th>2</th><td>Several clear problems</td></tr>
+            <tr><th>1</th><td>Serious problems throughout</td></tr>
+          </table>
+          <h2>The five dimensions</h2>
+          <ul id="guideList"></ul>
+          <p class="note">
+            Work on your own and do not search for the summaries online. Enter your full name below;
+            if you leave and come back, enter the same name to continue where you stopped.
+          </p>
+        </div>
+        <form id="startForm" class="start-form">
+          <input id="nameInput" type="text" maxlength="60" autocomplete="name" placeholder="Your full name" required />
+          <button type="submit" class="primary">Start</button>
+        </form>
+        <div id="startMessage" class="message" aria-live="polite"></div>
+      </section>
+
+      <section id="surveyView" class="survey hidden">
+        <aside class="sidebar card">
+          <div id="whoami" class="whoami"></div>
+          <div id="progressCount" class="progress-count"></div>
+          <div class="progress-track"><div id="progressBar"></div></div>
+          <nav id="itemNav" class="item-nav" aria-label="Items"></nav>
+        </aside>
+
+        <form id="itemForm" class="workspace">
+          <div class="item-head">
+            <h2 id="itemTitle"></h2>
+            <span id="itemDataset" class="tag"></span>
+          </div>
+
+          <details class="card reminder">
+            <summary>Instructions</summary>
+            <ol>
+              <li>Read the source article(s); judge everything against the source.</li>
+              <li>Use the reference summary only as a guide to the main points.</li>
+              <li>Check each sentence of Summary A and Summary B against the source.</li>
+              <li>Choose the overall preference, then rate both summaries on all five dimensions
+                (5 = no problems, 3 = several minor or one clear problem, 1 = serious problems throughout).</li>
+            </ol>
+          </details>
+
+          <section class="card">
+            <h3>Source Article</h3>
+            <div id="sourceText" class="long-text"></div>
+          </section>
+
+          <section class="card">
+            <h3>Reference Summary</h3>
+            <div id="referenceText"></div>
+          </section>
+
+          <div class="pair">
+            <section class="card">
+              <h3>Summary A</h3>
+              <div id="summaryA"></div>
+            </section>
+            <section class="card">
+              <h3>Summary B</h3>
+              <div id="summaryB"></div>
+            </section>
+          </div>
+
+          <section class="card">
+            <h3>Overall, which summary is better? <span class="req">required</span></h3>
+            <div class="choice-row">
+              <label><input type="radio" name="preference" value="A_better" /> A better</label>
+              <label><input type="radio" name="preference" value="B_better" /> B better</label>
+              <label><input type="radio" name="preference" value="same" /> Same</label>
+              <label><input type="radio" name="preference" value="not_sure" /> Not sure</label>
+            </div>
+          </section>
+
+          <section class="card">
+            <h3>Rate both summaries (1 = very poor, 5 = very good) <span class="req">all required</span></h3>
+            <table class="rating-table">
+              <thead>
+                <tr><th>Dimension</th><th>Summary A</th><th>Summary B</th></tr>
+              </thead>
+              <tbody id="ratingBody"></tbody>
+            </table>
+          </section>
+
+          <section class="card">
+            <h3>Comment <span class="opt">optional</span></h3>
+            <textarea id="comment" rows="3" maxlength="2000" placeholder="Factual errors, missing details, unclear wording, ..."></textarea>
+          </section>
+
+          <div class="actions">
+            <button id="prevButton" type="button">Previous</button>
+            <div id="saveMessage" class="message" aria-live="polite"></div>
+            <button id="saveButton" type="submit" class="primary">Save and next</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="doneView" class="card start-card hidden">
+        <h1>Thank you!</h1>
+        <p>All of your answers are saved. You can close this page. If you reopen it with the same name, you can still review and change your answers.</p>
+        <button id="reviewButton" type="button">Review my answers</button>
+      </section>
+    </main>
+
+    <script src="app.js?v=r2b"></script>
+  </body>
+</html>
