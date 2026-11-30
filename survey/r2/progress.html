@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Kean NLP Survey Progress</title>
+    <link rel="stylesheet" href="styles.css?v=r2c" />
+    <style>
+      .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+      .stat .num { font-size: 30px; font-weight: 700; color: var(--kean-blue); line-height: 1.2; }
+      .stat.key { border-color: var(--kean-blue); box-shadow: inset 0 3px 0 var(--kean-blue); }
+      .stat .lbl { color: var(--muted); font-size: 14px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+      .cell { border-radius: 6px; padding: 6px 4px; text-align: center; font-size: 12px; border: 1px solid var(--border); }
+      .cell b { display: block; font-size: 16px; }
+      .c0 { background: #fff; } .c1 { background: #e6eef6; } .c2 { background: #c7d9ec; }
+      .c3 { background: #9cbcdc; } .c4 { background: #1e7a4c; color: #fff; border-color: #1e7a4c; }
+      table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
+      table.list th, table.list td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--border); }
+      table.list th { color: var(--muted); font-weight: 600; }
+      .pill { padding: 1px 8px; border-radius: 999px; font-size: 12px; }
+      .done { background: #dcefe4; color: #1e7a4c; } .working { background: #e6eef6; color: var(--kean-blue); }
+      .idle { background: #f8e1e2; color: var(--warn); }
+      .section { display: grid; gap: 10px; margin-top: 18px; }
+      .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+      .links a { margin-right: 14px; color: var(--kean-blue-2); }
+      #tokenForm { display: flex; gap: 8px; }
+      #tokenForm input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <header class="brandbar">
+      <div class="brand">
+        <img src="assets/kean_logo.svg" alt="Kean University" class="brand-logo" />
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-lab">NLP</span>
+      </div>
+      <div class="brand-title">Survey Progress</div>
+    </header>
+    <main>
+      <section id="login" class="card start-card hidden">
+        <h1>Progress</h1>
+        <p>Enter the admin token.</p>
+        <form id="tokenForm"><input id="tokenInput" type="password" autocomplete="off" /><button class="primary">Open</button></form>
+        <div id="loginMsg" class="message"></div>
+      </section>
+
+      <section id="view" class="hidden">
+        <div class="bar">
+          <h1 style="color: var(--kean-blue)">Round 2 progress</h1>
+          <div><span id="updated" class="note"></span> <button id="refresh" type="button">Refresh</button></div>
+        </div>
+        <div class="stats section">
+          <div class="card stat key"><div class="num" id="needed"></div><div class="lbl">more people needed</div></div>
+          <div class="card stat"><div class="num" id="started"></div><div class="lbl">people started</div></div>
+          <div class="card stat"><div class="num" id="finished"></div><div class="lbl">batches finished</div></div>
+          <div class="card stat"><div class="num" id="responses"></div><div class="lbl">ratings saved</div></div>
+          <div class="card stat"><div class="num" id="atTarget"></div><div class="lbl">items with 4 ratings</div></div>
+        </div>
+        <p class="note section" id="explain"></p>
+
+        <section class="card section">
+          <h3>Ratings per item (target 4)</h3>
+          <div id="itemGrid" class="grid"></div>
+        </section>
+
+        <section class="card section">
+          <h3>People</h3>
+          <table class="list">
+            <thead><tr><th>#</th><th>Name</th><th>Saved</th><th>Status</th><th>Last saved</th></tr></thead>
+            <tbody id="peopleBody"></tbody>
+          </table>
+        </section>
+
+        <section class="card section links">
+          <h3>Downloads</h3>
+          <div><a id="exportLink">Decoded ratings (CSV)</a><a id="namesLink">Names (CSV)</a></div>
+        </section>
+      </section>
+    </main>
+    <script>
+      const API = new URLSearchParams(location.search).get("api") || "https://bcfs-survey-api.zywang.workers.dev";
+      const $ = (id) => document.getElementById(id);
+      let token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+      if (!token) { try { token = localStorage.getItem("kean_nlp_r2_admin") || ""; } catch (e) {} }
+
+      function fmt(iso) { return iso ? new Date(iso).toLocaleString() : ""; }
+
+      async function load() {
+        const res = await fetch(`${API}/api/r2/progress?token=${encodeURIComponent(token)}`);
+        if (res.status === 401) throw new Error("wrong token");
+        const d = await res.json();
+        try { localStorage.setItem("kean_nlp_r2_admin", token); } catch (e) {}
+        if (location.hash) history.replaceState(null, "", location.pathname);
+        $("login").classList.add("hidden");
+        $("view").classList.remove("hidden");
+        $("needed").textContent = d.people_still_needed;
+        $("started").textContent = d.annotators;
+        $("finished").textContent = `${d.batches_completed} / ${d.batch_count}`;
+        $("responses").textContent = `${d.responses} / ${d.responses_target}`;
+        $("atTarget").textContent = `${d.items_at_target} / ${Object.keys(d.per_item).length}`;
+        $("explain").textContent =
+          `${d.batch_count} batches of about 3 items; each item appears in ${d.target_per_item} batches. ` +
+          `${d.batches_unclaimed} batches are not taken yet, ${d.batches_in_progress} are in progress, ` +
+          `${d.batches_stale} were idle for over ${d.reclaim_hours} hours and will go to the next new person. ` +
+          `"More people needed" counts untaken plus idle batches.`;
+        $("updated").textContent = `Updated ${fmt(d.now)}`;
+
+        const grid = $("itemGrid"); grid.replaceChildren();
+        for (const [id, n] of Object.entries(d.per_item)) {
+          const c = document.createElement("div");
+          c.className = `cell c${Math.min(n, 4)}`;
+          c.innerHTML = `<b></b><span></span>`;
+          c.querySelector("b").textContent = n;
+          c.querySelector("span").textContent = id.replace("r2_", "#");
+          grid.appendChild(c);
+        }
+        const batchStatus = Object.fromEntries(d.batches.map((b) => [b.batch_id, b.status]));
+        const body = $("peopleBody"); body.replaceChildren();
+        d.people.forEach((p, i) => {
+          const tr = document.createElement("tr");
+          const st = p.saved >= p.total ? ["done", "finished"]
+            : batchStatus[p.batch_id] === "stale" ? ["idle", "idle"] : ["working", "working"];
+          for (const v of [i + 1, p.display_name, `${p.saved} / ${p.total}`, null, fmt(p.last_saved || p.created_at)]) {
+            const td = document.createElement("td");
+            if (v === null) { const s = document.createElement("span"); s.className = `pill ${st[0]}`; s.textContent = st[1]; td.appendChild(s); }
+            else td.textContent = v;
+            tr.appendChild(td);
+          }
+          body.appendChild(tr);
+        });
+        $("exportLink").href = `${API}/api/r2/export.csv?token=${encodeURIComponent(token)}`;
+        $("namesLink").href = `${API}/api/r2/annotators.csv?token=${encodeURIComponent(token)}`;
+      }
+
+      async function run() {
+        try { await load(); }
+        catch (e) {
+          $("view").classList.add("hidden");
+          $("login").classList.remove("hidden");
+          $("loginMsg").textContent = token ? `Could not load: ${e.message}.` : "";
+        }
+      }
+      $("tokenForm").addEventListener("submit", (e) => { e.preventDefault(); token = $("tokenInput").value.trim(); run(); });
+      $("refresh").addEventListener("click", run);
+      setInterval(() => { if (!$("view").classList.contains("hidden")) run(); }, 60000);
+      run();
+    </script>
+  </body>
+</html>

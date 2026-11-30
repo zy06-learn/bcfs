@@ -204,23 +204,53 @@ async function annotatorsCsv(request, env, json) {
   return csvResponse(rows.results, ["annotator_code", "display_name", "batch_id", "created_at", "saved"], "r2_annotators.csv");
 }
 
+export const TARGET_PER_ITEM = 4;
+
 async function progress(request, env, json) {
   if (!authorized(request, env)) return json({ ok: false, error: "unauthorized" }, 401);
+  const now = nowIso(env);
+  const cutoff = hoursBefore(now, RECLAIM_HOURS);
   const perItem = await env.DB.prepare("SELECT eval_id, COUNT(*) AS n FROM r2_responses GROUP BY eval_id").all();
   const counts = Object.fromEntries(Object.keys(R2_ITEMS).map((id) => [id, 0]));
   for (const r of perItem.results) counts[r.eval_id] = r.n;
-  const batches = await env.DB.prepare("SELECT * FROM r2_batches ORDER BY batch_id").all();
-  const annotators = await env.DB.prepare("SELECT COUNT(*) AS n FROM r2_annotators").first();
+  const rows = await env.DB.prepare("SELECT * FROM r2_batches").all();
+  const byId = Object.fromEntries(rows.results.map((b) => [b.batch_id, b]));
+  const batches = R2_BATCHES.map((ids, batchId) => {
+    const b = byId[batchId] || {};
+    const status = !b.holder_key ? "unclaimed"
+      : b.completed_at ? "completed"
+      : b.last_active < cutoff ? "stale"
+      : "in_progress";
+    return { batch_id: batchId, size: ids.length, status, last_active: b.last_active || null };
+  });
+  const people = await env.DB.prepare(
+    `SELECT a.annotator_code, a.display_name, a.batch_id, a.created_at,
+            COUNT(r.eval_id) AS saved, MAX(r.saved_at) AS last_saved
+     FROM r2_annotators a LEFT JOIN r2_responses r ON r.name_key = a.name_key
+     GROUP BY a.name_key ORDER BY a.created_at`
+  ).all();
   const values = Object.values(counts);
+  const status = (s) => batches.filter((b) => b.status === s).length;
   return json({
     ok: true,
-    annotators: annotators.n,
+    now,
+    target_per_item: TARGET_PER_ITEM,
+    reclaim_hours: RECLAIM_HOURS,
+    batch_count: R2_BATCHES.length,
+    batches_unclaimed: status("unclaimed"),
+    batches_in_progress: status("in_progress"),
+    batches_stale: status("stale"),
+    batches_completed: status("completed"),
+    // New people still needed if everyone now working finishes: open batches plus idle ones.
+    people_still_needed: status("unclaimed") + status("stale"),
+    annotators: people.results.length,
     responses: values.reduce((a, b) => a + b, 0),
-    items_with_at_least_4: values.filter((n) => n >= 4).length,
-    items_with_at_least_5: values.filter((n) => n >= 5).length,
+    responses_target: R2_BATCHES.reduce((a, b) => a + b.length, 0),
+    items_at_target: values.filter((n) => n >= TARGET_PER_ITEM).length,
     min_per_item: Math.min(...values),
     per_item: counts,
-    batches: batches.results.map((b) => ({ batch_id: b.batch_id, held: Boolean(b.holder_key), completed: Boolean(b.completed_at), last_active: b.last_active })),
+    batches,
+    people: people.results.map((p) => ({ ...p, total: R2_BATCHES[p.batch_id]?.length ?? null })),
   });
 }
 

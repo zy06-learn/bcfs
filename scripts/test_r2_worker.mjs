@@ -47,14 +47,20 @@ function fullAnswer(name, evalId, preference = "A_better", score = 4) {
 
 // Data shape
 assert.equal(Object.keys(R2_ITEMS).length, 50);
-assert.equal(R2_BATCHES.length, 50);
+assert.equal(R2_BATCHES.length, 67);
 const perItem = {};
 for (const b of R2_BATCHES) {
   assert.equal(new Set(b).size, b.length, "no repeated item inside a batch");
   for (const e of b) perItem[e] = (perItem[e] || 0) + 1;
 }
-assert.ok(Object.values(perItem).every((n) => n === 3), "three copies of every item");
+assert.ok(Object.values(perItem).every((n) => n === 4), "four copies of every item");
 assert.ok(Object.values(R2_ITEMS).every((it) => !("summary_A_source" in it)), "public items carry no labels");
+
+// 0. Before anyone starts: every batch is open and 67 people are needed for 200 annotations.
+let fresh = await call("GET", "/api/r2/progress?token=secret");
+assert.equal(fresh.data.people_still_needed, 67);
+assert.equal(fresh.data.responses_target, 200);
+assert.equal(fresh.data.target_per_item, 4);
 
 // 1. New name gets a batch with its items; same name (case/space variants) resumes it.
 let r = await call("POST", "/api/r2/start", { name: "Alice  Smith" });
@@ -76,11 +82,11 @@ assert.equal((await call("POST", "/api/r2/save", fullAnswer("Alice Smith", other
 assert.equal((await call("POST", "/api/r2/save", fullAnswer("Nobody", other))).status, 403);
 assert.equal((await call("POST", "/api/r2/start", { name: "   " })).status, 400);
 
-// 3. Concurrent first starts by 49 different people: every batch is held by exactly one person.
-const names = Array.from({ length: 49 }, (_, i) => `Student ${i + 1}`);
+// 3. Concurrent first starts by 66 different people: every batch is held by exactly one person.
+const names = Array.from({ length: 66 }, (_, i) => `Student ${i + 1}`);
 const results = await Promise.all(names.map((n) => call("POST", "/api/r2/start", { name: n })));
 const batchIds = [aliceBatch, ...results.map((x) => x.data.batch_id)];
-assert.equal(new Set(batchIds).size, 50, "50 people get 50 different batches");
+assert.equal(new Set(batchIds).size, 67, "67 people get 67 different batches");
 
 // 4. Concurrent double start by the same new name yields one annotator and one batch.
 env.R2_NOW = "2026-12-01T11:00:00.000Z";
@@ -88,7 +94,7 @@ const twin = await Promise.all([call("POST", "/api/r2/start", { name: "Bob" }), 
 assert.equal(twin[0].data.batch_id, twin[1].data.batch_id);
 const bobRows = env.DB.raw.prepare("SELECT COUNT(*) AS n FROM r2_annotators WHERE name_key = 'bob'").get();
 assert.equal(bobRows.n, 1);
-// All 50 batches were held, so Bob gets an extra copy of a batch.
+// All 67 batches were held, so Bob gets an extra copy of a batch.
 const bobBatch = twin[0].data.batch_id;
 
 // 5. Completion marks the batch done; a finished batch is never reclaimed.
@@ -115,6 +121,12 @@ assert.equal((await call("GET", "/api/r2/export.csv")).status, 401);
 assert.equal((await call("GET", "/api/r2/progress?token=wrong")).status, 401);
 r = await call("GET", "/api/r2/progress?token=secret");
 assert.equal(r.status, 200);
+// Alice completed; Carol holds the reclaimed batch; Student 1 still holds nothing new.
+assert.equal(r.data.batch_count, 67);
+assert.equal(r.data.batches_completed, 1);
+assert.equal(r.data.batches_unclaimed, 0);
+assert.equal(r.data.people_still_needed, r.data.batches_stale, "only idle batches still need people");
+assert.ok(r.data.people.some((p) => p.display_name === "Alice Smith" && p.saved === p.total));
 assert.ok(r.data.responses >= R2_BATCHES[aliceBatch].length);
 r = await call("GET", "/api/r2/export.csv?token=secret");
 assert.equal(r.status, 200);
