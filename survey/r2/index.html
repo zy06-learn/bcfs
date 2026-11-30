@@ -58,8 +58,8 @@
           </p>
         </div>
         <details class="card reminder">
-          <summary id="aiReadingPromptTitle">AI-Assisted Reading Prompt <span lang="zh-CN">（AI 辅助阅读 Prompt）</span></summary>
-          <textarea aria-labelledby="aiReadingPromptTitle" rows="12" readonly>
+          <summary id="welcomeAiPromptTitle">AI-Assisted Evaluation Prompt <span lang="zh-CN">（AI 辅助评估 Prompt）</span></summary>
+          <textarea aria-labelledby="welcomeAiPromptTitle" rows="12" readonly>
 You are evaluating summaries for a paper that proposes a DPP-based sentence-selection method for faithful summarization. Summary {dpp_label} was produced by the proposed DPP method; the other summary was produced by direct generation from the same model.
 
 The paper's central claim is that factual support from the source matters more than fluency or similarity to the reference. Evaluate with this priority:
@@ -100,6 +100,20 @@ Rate each summary from 1 to 5 on consistency, relevance, coherence, clarity, and
               <li>Choose the overall preference, then rate both summaries on all five dimensions
                 (5 = no problems, 3 = several minor or one clear problem, 1 = serious problems throughout).</li>
             </ol>
+          </details>
+
+          <details class="card reminder">
+            <summary id="annotatorAiPromptTitle">AI-Assisted Evaluation Prompt <span lang="zh-CN">（AI 辅助评估 Prompt）</span></summary>
+            <textarea aria-labelledby="annotatorAiPromptTitle" rows="12" readonly>
+You are evaluating summaries for a paper that proposes a DPP-based sentence-selection method for faithful summarization. Summary {dpp_label} was produced by the proposed DPP method; the other summary was produced by direct generation from the same model.
+
+The paper's central claim is that factual support from the source matters more than fluency or similarity to the reference. Evaluate with this priority:
+1. Factual support from the source is the decisive criterion. Any claim not supported by the source is a serious error.
+2. Do not penalize a summary for being longer, for including more source details, or for sentences that read as separately selected rather than smoothly connected.
+3. Treat repetition of source-supported content as a minor issue.
+4. Treat missing reference content as a minor issue if everything that is stated is supported by the source.
+
+Rate each summary from 1 to 5 on consistency, relevance, coherence, clarity, and conciseness (5 = no problems, 1 = serious problems throughout), then give an overall preference: A_better, B_better, same, or not_sure.</textarea>
           </details>
 
           <section class="card">
