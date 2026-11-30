@@ -272,7 +272,7 @@ async function progress(request, env, json) {
   });
   const people = await env.DB.prepare(
     `SELECT a.annotator_code, a.display_name, a.batch_id, a.created_at,
-            COUNT(r.eval_id) AS saved, MAX(r.saved_at) AS last_saved
+            COUNT(r.eval_id) AS saved, MAX(r.saved_at) AS last_saved, GROUP_CONCAT(r.eval_id) AS answers
      FROM r2_annotators a LEFT JOIN r2_responses r ON r.name_key = a.name_key
      GROUP BY a.name_key ORDER BY a.created_at`
   ).all();
@@ -297,7 +297,11 @@ async function progress(request, env, json) {
     min_per_item: Math.min(...values),
     per_item: counts,
     batches,
-    people: people.results.map((p) => ({ ...p, total: R2_BATCHES[p.batch_id]?.length ?? null })),
+    people: people.results.map((p) => ({
+      ...p,
+      answers: p.answers ? String(p.answers).split(",").sort() : [],
+      total: R2_BATCHES[p.batch_id]?.length ?? null,
+    })),
   });
 }
 
