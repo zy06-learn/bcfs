@@ -6,9 +6,10 @@
 Official implementation and reproducibility release for:
 
 > **Decoupling Generation and Selection for Budget-Constrained Faithful Summarization**<br>
-> Zeyu Wang, Guanghua Wang, and Meng Xu<br>
+> Zeyu Wang, Meng Xu, and Guanghua Wang<br>
 > Kean University<br>
-> [Paper](https://arxiv.org/abs/2608.03655) · [PDF](https://arxiv.org/pdf/2608.03655) · [Results](results/paper/README.md) · [Reproduction guide](docs/reproducibility.md)
+> Submitted to NAACL, decision pending<br>
+> [arXiv](https://arxiv.org/abs/2608.03655) · [PDF](https://arxiv.org/pdf/2608.03655) · [HTML](https://arxiv.org/html/2608.03655v2) · [Results (v1)](results/paper/README.md) · [Reproduction guide](docs/reproducibility.md)
 
 BCFS treats a pretrained summarizer as a candidate generator rather than the
 final decision maker. It decomposes multiple generated summaries into a shared
@@ -240,9 +241,10 @@ The detailed mapping, including the paper's claim boundaries, is in
 ```bibtex
 @article{wang2026decoupling,
   title   = {Decoupling Generation and Selection for Budget-Constrained Faithful Summarization},
-  author  = {Wang, Zeyu and Wang, Guanghua and Xu, Meng},
+  author  = {Wang, Zeyu and Xu, Meng and Wang, Guanghua},
   journal = {arXiv preprint arXiv:2608.03655},
   year    = {2026},
+  doi     = {10.48550/arXiv.2608.03655},
   url     = {https://arxiv.org/abs/2608.03655}
 }
 ```

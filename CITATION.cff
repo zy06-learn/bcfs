@@ -5,10 +5,10 @@ type: software
 authors:
   - family-names: Wang
     given-names: Zeyu
-  - family-names: Wang
-    given-names: Guanghua
   - family-names: Xu
     given-names: Meng
+  - family-names: Wang
+    given-names: Guanghua
 repository-code: "https://github.com/zy06-learn/bcfs"
 url: "https://arxiv.org/abs/2608.03655"
 license: Apache-2.0
@@ -20,11 +20,12 @@ preferred-citation:
   authors:
     - family-names: Wang
       given-names: Zeyu
-    - family-names: Wang
-      given-names: Guanghua
     - family-names: Xu
       given-names: Meng
+    - family-names: Wang
+      given-names: Guanghua
   year: 2026
+  doi: "10.48550/arXiv.2608.03655"
   journal: "arXiv preprint arXiv:2608.03655"
   url: "https://arxiv.org/abs/2608.03655"
   identifiers:
