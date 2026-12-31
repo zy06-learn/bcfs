@@ -1,24 +1,36 @@
 # Decoupling Generation and Selection for Budget-Constrained Faithful Summarization
 
-[![arXiv](https://img.shields.io/badge/arXiv-2608.03655-b31b1b.svg)](https://arxiv.org/abs/2608.03655)
-[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-
-Official implementation and reproducibility release for:
-
-> **Decoupling Generation and Selection for Budget-Constrained Faithful Summarization**<br>
 > Zeyu Wang, Meng Xu, and Guanghua Wang<br>
-> Kean University<br>
 > Submitted to NAACL, decision pending<br>
-> [arXiv](https://arxiv.org/abs/2608.03655) · [PDF](https://arxiv.org/pdf/2608.03655) · [HTML](https://arxiv.org/html/2608.03655v2) · [Results (v1)](results/paper/README.md) · [Reproduction guide](docs/reproducibility.md)
 
-BCFS treats a pretrained summarizer as a candidate generator rather than the
-final decision maker. It decomposes multiple generated summaries into a shared
-sentence pool, scores candidates for coverage and factuality, suppresses
-redundancy, and selects a sentence-budget-constrained subset using MMR, ILP, or
-a DPP-inspired greedy log-determinant objective. The generator is not retrained
-and the selected content is not rewritten.
+[![arXiv](https://img.shields.io/badge/arXiv-2608.03655-b31b1b.svg)](https://arxiv.org/abs/2608.03655)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB.svg)](requirements.txt)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/zy06-learn/bcfs/actions/workflows/ci.yml/badge.svg)](https://github.com/zy06-learn/bcfs/actions/workflows/ci.yml)
 
-![BCFS pipeline](assets/pipeline.png)
+[arXiv](https://arxiv.org/abs/2608.03655) · [PDF](https://arxiv.org/pdf/2608.03655) · [HTML](https://arxiv.org/html/2608.03655v2) · [Quickstart](#quickstart) · [Results](#results) · [Reproduction guide](docs/reproducibility.md) · [Citation](#citation)
+
+## Overview
+
+BCFS breaks candidate summaries into sentences and selects a subset under a sentence budget.
+MMR, ILP, and DPP-inspired selectors balance coverage, factuality, and redundancy
+using the same candidate pool. The generator stays frozen.
+
+![BCFS builds a candidate pool, selects sentences, and orders them by source position.](assets/method.png)
+
+## Quickstart
+
+Check the release on CPU with Python 3.11 and Node.js 22.
+
+```bash
+git clone https://github.com/zy06-learn/bcfs.git
+cd bcfs
+npm ci
+bash scripts/validate_release.sh --lightweight
+```
+
+This checks the published artifacts, code syntax, local links, and survey validation.
+For model runs, see [Installation](#installation) and [Run an Experiment](#run-an-experiment).
 
 ## Highlights
 
@@ -30,7 +42,9 @@ and the selected content is not rewritten.
 - **Evidence-first release:** published tables, compact raw result evidence,
   provenance metadata, and validation scripts are kept separate and labeled.
 
-The paper reports a consistent trade-off: selection improves factuality and
+## Results
+
+The [v1 preprint](https://arxiv.org/abs/2608.03655v1) reports a consistent trade-off: selection improves factuality and
 source-grounding metrics, particularly on Multi-News, while reducing ROUGE and
 BERTScore. Two CNN/DailyMail Llama metrics are non-significant after Holm
 correction; see the full significance artifact. The following paired values are
@@ -49,7 +63,7 @@ and 3 uncertain judgments. Direct generation retained a small mean advantage
 in coherence; see the [published human-evaluation artifact](results/paper/arxiv_v1_human_evaluation.csv)
 for the complete values and protocol caveats.
 
-## Repository Layout
+## Repository layout
 
 ```text
 .
@@ -109,14 +123,10 @@ reconstruction of an unavailable historical lock.
 
 ## Validate the Release Without a GPU
 
-The lightweight check uses only Python's standard library and Node.js. It
+The lightweight check in [Quickstart](#quickstart) uses Python and Node.js. It
 validates shell/Python syntax, published artifact schemas and checksums,
 regeneration of the compact evidence table, documentation links, and survey
 authorization behavior.
-
-```bash
-bash scripts/validate_release.sh --lightweight
-```
 
 After installing the Python dependencies, run the full static check, which also
 imports every model runner and exercises its `--help` entrypoint:
